@@ -43,6 +43,7 @@ interface Props extends Pick<StepProps, 'api' | 'notify'> {
 const TimetableEditor = ({ api, detail, state, busy, setBusy, canCreate, canManage, notify, onChange, reloadState }: Props) => {
   const { sections, staff } = state.lookups;
   const readOnly = detail.version.status !== 'draft';
+  const archived = detail.version.status === 'archived';
   const [view, setView] = useState<View>('class');
   const [search, setSearch] = useState('');
   const [panel, setPanel] = useState<Panel>('insights');
@@ -286,12 +287,14 @@ const TimetableEditor = ({ api, detail, state, busy, setBusy, canCreate, canMana
     if (!preview || preview.blockers.length || busy || !canManage) return;
     setBusy(true);
     try {
-      const { entries } = await api.publishVersion(versionId, { revision: preview.revision });
+      const { entries } = archived
+        ? await api.restoreArchivedVersion(versionId, preview.revision)
+        : await api.publishVersion(versionId, { revision: preview.revision });
       setPublishing(false);
-      notify(`Timetable published. ${entries} timetable ${entries === 1 ? 'entry' : 'entries'} saved.`, 'success');
+      notify(`Timetable ${archived ? 'restored' : 'published'}. ${entries} timetable ${entries === 1 ? 'entry' : 'entries'} saved.`, 'success');
       await refreshAfterPublication();
     } catch (error) {
-      setPreviewError(plannerMessage(error, 'Could not publish.'));
+      setPreviewError(plannerMessage(error, archived ? 'Could not restore the archived timetable.' : 'Could not publish.'));
     } finally {
       setBusy(false);
     }
@@ -394,8 +397,13 @@ const TimetableEditor = ({ api, detail, state, busy, setBusy, canCreate, canMana
           <span>
             <i className="ti ti-lock me-1" />
             This timetable is {detail.version.status === 'published' ? 'published' : 'archived'}.
-            {canCreate ? ' Make a draft copy to edit it.' : ''}
+            {archived && canCreate ? ' You can copy it to a draft when those sections and days are available.' : ''}
           </span>
+          {archived && canManage ? (
+            <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy} onClick={() => { setPreview(null); setPreviewError(''); setPublishing(true); }}>
+              Restore archived timetable
+            </button>
+          ) : null}
           {detail.version.canRestore && canManage ? (
             <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy} onClick={() => setRestoring(true)}>
               Restore previous timetable
@@ -762,17 +770,17 @@ const TimetableEditor = ({ api, detail, state, busy, setBusy, canCreate, canMana
       <Modal
         open={publishing}
         onClose={() => { if (!busy) setPublishing(false); }}
-        title="Publishing preview"
+        title={archived ? 'Restore archived timetable' : 'Publishing preview'}
         footer={
           <>
             <button type="button" className="btn btn-outline-light bg-white" disabled={busy} onClick={() => setPublishing(false)}>{canManage ? 'Cancel' : 'Close'}</button>
             {canManage ? (
-              <button type="button" className="btn btn-success" disabled={busy || !preview || Boolean(previewError) || preview.blockers.length > 0} onClick={() => void publish()}>{busy ? 'Publishing…' : 'Publish'}</button>
+              <button type="button" className="btn btn-success" disabled={busy || !preview || Boolean(previewError) || preview.blockers.length > 0} onClick={() => void publish()}>{archived ? (busy ? 'Restoring…' : 'Restore timetable') : (busy ? 'Publishing…' : 'Publish')}</button>
             ) : null}
           </>
         }
       >
-        <p>Publishing <b>{detail.version.name}</b> updates the Class Timetable and Teacher Timetable.</p>
+        <p>{archived ? 'Restoring' : 'Publishing'} <b>{detail.version.name}</b> updates the Class Timetable and Teacher Timetable.{archived ? ' This uses the original bell and placements.' : ''}</p>
         {previewError ? (
           <div className="mt-3">
             <p className="text-danger mb-2" role="alert">{previewError}</p>
@@ -798,14 +806,14 @@ const TimetableEditor = ({ api, detail, state, busy, setBusy, canCreate, canMana
             {preview.sectionIds.length ? <p><b>Classes affected</b> · {preview.sectionIds.map((id) => sectionLabel(sections, id)).join(', ')}</p> : null}
             {preview.blockers.length ? (
               <div className="alert alert-danger" role="alert">
-                <strong>Fix before publishing</strong>
+                <strong>{archived ? 'Fix before restoring' : 'Fix before publishing'}</strong>
                 <ul className="mb-0">{preview.blockers.map((message) => <li key={message}>{message}</li>)}</ul>
               </div>
             ) : null}
             <ul>
               <li>{preview.classEntries} timetable entries across {preview.classes} classes.</li>
               <li>{preview.teacherEntries} timetable entries across {preview.teachers} teachers.</li>
-              <li>{preview.periodRows} bell rows, {preview.plannerEntriesReplaced} planner entries to replace, and {preview.manualEntriesArchived} manual entries to archive.</li>
+              <li>{preview.periodRows} bell rows, {preview.plannerEntriesReplaced} existing planner entries for these sections and days, and {preview.manualEntriesArchived} manual entries to archive.</li>
             </ul>
             {preview.unplaced > 0 && preview.unplaced === detail.unplaced.length ? (
               <details className="mb-3">
