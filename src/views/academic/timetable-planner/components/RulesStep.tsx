@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { plannerMessage, sectionLabel } from '@services/timetable/planner.api';
-import type { Rule, RuleKey, RuleLevel, RuleSet, Rules } from '@services/timetable/planner.api';
+import { plannerMessage } from '@services/timetable/planner.api';
+// import { sectionLabel } from '@services/timetable/planner.api';
+import type { Rule, RuleKey, RuleLevel, Rules } from '@services/timetable/planner.api';
+// import type { RuleSet } from '@services/timetable/planner.api';
 import type { StepProps } from '../types';
 
 interface RuleInfo {
@@ -74,8 +76,8 @@ const RuleRow = ({ info, rule, onChange, onRemove }: RowProps) => (
 const RulesStep = ({ api, state, reload, notify, setEdits }: StepProps) => {
   const [rules, setRules] = useState<Rules>(() => structuredClone(state.rules));
   const [saving, setSaving] = useState(false);
-  const [addTeacher, setAddTeacher] = useState('');
-  const [addSection, setAddSection] = useState('');
+  // const [addTeacher, setAddTeacher] = useState('');
+  // const [addSection, setAddSection] = useState('');
 
   useEffect(() => setRules(structuredClone(state.rules)), [state.rules]);
   const dirty = useMemo(() => JSON.stringify(rules) !== JSON.stringify(state.rules), [rules, state.rules]);
@@ -83,6 +85,7 @@ const RulesStep = ({ api, state, reload, notify, setEdits }: StepProps) => {
   const effective = (key: RuleKey): Rule => rules.defaults[key] ?? state.lookups.defaultRules[key];
   const setDefault = (key: RuleKey, rule: Rule) => setRules((r) => ({ ...r, defaults: { ...r.defaults, [key]: rule } }));
 
+  /*
   const setOverride = (scope: 'teachers' | 'sections', id: string, key: RuleKey, rule: Rule | null) =>
     setRules((r) => {
       const set: RuleSet = { ...(r[scope][id] ?? {}) };
@@ -93,6 +96,7 @@ const RulesStep = ({ api, state, reload, notify, setEdits }: StepProps) => {
       else delete next[id];
       return { ...r, [scope]: next };
     });
+  */
 
   const save = useCallback(async () => {
     if (saving) return false;
@@ -115,6 +119,7 @@ const RulesStep = ({ api, state, reload, notify, setEdits }: StepProps) => {
     return () => setEdits(null);
   }, [dirty, save, saving, setEdits]);
 
+  /* Exception editors are hidden. Saved exceptions still apply when generating.
   const overrideBlock = (scope: 'teachers' | 'sections', label: string, options: { id: string; label: string }[], adding: string, setAdding: (v: string) => void, applies: RuleInfo['scope']) => {
     const infos = RULES.filter((r) => r.scope === applies);
     const entries = Object.entries(rules[scope]);
@@ -156,6 +161,7 @@ const RulesStep = ({ api, state, reload, notify, setEdits }: StepProps) => {
       </div>
     );
   };
+  */
 
   return (
     <div>
@@ -183,7 +189,6 @@ const RulesStep = ({ api, state, reload, notify, setEdits }: StepProps) => {
           ))}
         </div>
       </div>
-      {overrideBlock('teachers', 'Teachers', state.lookups.staff.map((s) => ({ id: s.id, label: s.name })), addTeacher, setAddTeacher, 'teacher')}
 
       <div className="card mb-3">
         <div className="card-body">
@@ -193,7 +198,9 @@ const RulesStep = ({ api, state, reload, notify, setEdits }: StepProps) => {
           ))}
         </div>
       </div>
-      {overrideBlock('sections', 'Classes', state.lookups.sections.filter((s) => !s.excluded).map((s) => ({ id: s.id, label: sectionLabel(state.lookups.sections, s.id) })), addSection, setAddSection, 'class')}
+
+      {/* overrideBlock('teachers', 'Teachers', state.lookups.staff.map((s) => ({ id: s.id, label: s.name })), addTeacher, setAddTeacher, 'teacher') */}
+      {/* overrideBlock('sections', 'Classes', state.lookups.sections.filter((s) => !s.excluded).map((s) => ({ id: s.id, label: sectionLabel(state.lookups.sections, s.id) })), addSection, setAddSection, 'class') */}
     </div>
   );
 };

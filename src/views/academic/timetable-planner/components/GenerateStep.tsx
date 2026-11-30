@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Modal from '@components/ui/Modal';
 import { env } from '@config/env';
 import { useAuth } from '@hooks/useAuth';
 import { plannerMessage } from '@services/timetable/planner.api';
@@ -47,6 +48,8 @@ const GenerateStep = ({ api, state, reload, notify, go, setEdits }: StepProps) =
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
+  const [deleteVersionId, setDeleteVersionId] = useState<string | null>(null);
+  const versionToDelete = state.versions.find((version) => version.id === deleteVersionId);
 
   useEffect(() => {
     let live = true;
@@ -100,6 +103,21 @@ const GenerateStep = ({ api, state, reload, notify, go, setEdits }: StepProps) =
       await reload();
       notify('Blank timetable created. Select a lesson to see who is free.', 'success');
     });
+
+  const closeDeleteDialog = () => {
+    if (!busy) setDeleteVersionId(null);
+  };
+
+  const confirmDelete = () => {
+    if (!canDelete || !versionToDelete || versionToDelete.status === 'published') return;
+    const { id } = versionToDelete;
+    void run(async () => {
+      await api.deleteVersion(id);
+      setDeleteVersionId(null);
+      setDetail((current) => (current?.version.id === id ? null : current));
+      await reload();
+    }, 'Deleted.');
+  };
 
   const hasPlan = state.lessons.length > 0;
 
@@ -208,7 +226,7 @@ const GenerateStep = ({ api, state, reload, notify, go, setEdits }: StepProps) =
             </button>
           </div>
           <div className="text-muted fs-12 mt-2">
-            Every run places lessons without clashes, then improves balance and gaps for the time you choose. Each run becomes a separate draft, so you can compare. Or start with an empty timetable and place lessons yourself; you can auto-fill the rest later.
+            Every run places lessons without clashes, then improves balance and gaps for the time you choose. A draft or live timetable already covering a section and weekday prevents a second draft for that section and day. To change a draft, open it and regenerate or edit it.
           </div>
         </div>
       </div>
@@ -229,8 +247,8 @@ const GenerateStep = ({ api, state, reload, notify, go, setEdits }: StepProps) =
                     <td className="fs-13 text-muted">{v.updatedAt ? new Date(v.updatedAt).toLocaleString() : '—'}</td>
                     <td className="text-end text-nowrap">
                       <button type="button" className="btn btn-sm btn-outline-primary me-1" disabled={busy} onClick={() => void run(async () => setDetail(await api.getVersion(v.id)))}>{v.status === 'draft' ? 'Open & edit' : 'View'}</button>
-                      <button type="button" className="btn btn-sm btn-outline-light bg-white me-1" disabled={busy || !canCreate} onClick={() => void run(async () => { const copy = await api.duplicateVersion(v.id); setDetail(copy); await reload(); }, 'Copied to a new draft.')}>Copy</button>
-                      <button type="button" className="btn btn-sm btn-link text-danger" disabled={busy || !canDelete || v.status !== 'draft'} aria-label={`Delete ${v.name}`} onClick={() => { if (window.confirm(`Delete "${v.name}"?`)) void run(async () => { await api.deleteVersion(v.id); if (detail?.version.id === v.id) setDetail(null); await reload(); }, 'Deleted.'); }}>
+                      <button type="button" className="btn btn-sm btn-outline-light bg-white me-1" disabled={busy || !canCreate || v.status !== 'archived'} onClick={() => void run(async () => { const copy = await api.duplicateVersion(v.id); setDetail(copy); await reload(); }, 'Copied to a new draft.')}>Copy</button>
+                      <button type="button" className="btn btn-sm btn-link text-danger" disabled={busy || !canDelete || v.status === 'published'} aria-label={`Delete ${v.name}`} onClick={() => setDeleteVersionId(v.id)}>
                         <i className="ti ti-trash" />
                       </button>
                     </td>
@@ -241,6 +259,22 @@ const GenerateStep = ({ api, state, reload, notify, go, setEdits }: StepProps) =
           </div>
         </div>
       ) : null}
+
+      <Modal
+        open={Boolean(versionToDelete)}
+        onClose={closeDeleteDialog}
+        title="Delete timetable"
+        footer={
+          <>
+            <button type="button" className="btn btn-outline-light" autoFocus disabled={busy} onClick={closeDeleteDialog}>Cancel</button>
+            <button type="button" className="btn btn-danger" disabled={busy || !canDelete || versionToDelete?.status === 'published'} onClick={confirmDelete}>
+              {busy ? 'Deleting…' : 'Delete timetable'}
+            </button>
+          </>
+        }
+      >
+        <p className="mb-0">Permanently delete <strong>{versionToDelete?.name}</strong>? This cannot be undone.</p>
+      </Modal>
 
       {detail ? (
         <div>

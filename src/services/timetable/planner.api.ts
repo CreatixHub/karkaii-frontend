@@ -313,6 +313,8 @@ export function createPlannerApi(academicYearId: string) {
     getPublicationPreview: (id: string) => apiClient.get<PublicationPreview>(`${version(id)}/publish-preview`, scope),
     publishVersion: (id: string, input: { effectiveFrom?: string; revision?: string } = {}) =>
       apiClient.post<{ entries: number }>(`${version(id)}/publish`, input, scope),
+    restoreArchivedVersion: (id: string, revision: string) =>
+      apiClient.post<{ entries: number }>(`${version(id)}/restore-archived`, { revision }, scope),
     restorePublication: (id: string) => apiClient.post<{ restored: true }>(`${version(id)}/restore`, {}, scope),
     getTeacherAvailability: (id: string, blockId: string) =>
       apiClient.get<TeacherAvailabilityResult>(`${version(id)}/teacher-availability`, { query: { ...query, blockId } }),
